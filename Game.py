@@ -26,6 +26,7 @@ class SnakeGame(tk.Tk):
         self.menu_frame.pack_forget()
         self.game_frame.pack(fill="both", expand=True)
         self.canvas.pack()
+        self.focus_force()  #强制将焦点转移到当前窗口
         self.setup_ui()
         self.run_game()
 
@@ -64,8 +65,3 @@ class SnakeGame(tk.Tk):
             # Check if the new direction is opposite to the current direction
             if event.keysym != opposite_directions[self.snake_direction]:
                 self.snake_direction = event.keysym
-
-
-if __name__ == "__main__":
-    game = SnakeGame()
-    game.mainloop()
