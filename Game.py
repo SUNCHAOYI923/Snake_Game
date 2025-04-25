@@ -1,67 +1,161 @@
 import tkinter as tk
 import random
+import time
+from Menu import MainMenu
 
-
-class SnakeGame(tk.Tk):
-    def __init__(self):
+class SnakeGame (tk.Tk) :
+    def __init__(self) :
         super().__init__()
-        self.title("Snake Game")
-        self.geometry("800x800")
-        self.resizable(False, False)
+        self.title ("Snake Game");self.geometry ("800x800");self.resizable (False, False)
+        self.width = 1600;self.height = 1600;self.screen_width = 800;self.screen_height = 800;self.sz = 20
+        self.score = 0;self.level = 1;self.v = 100;self.dir = 'Right'
+        mid_x = self.width // 2;mid_y = self.height // 2 # 初始蛇的位置设置在屏幕中央
+        self.snake = [(mid_x, mid_y), (mid_x - self.sz, mid_y), (mid_x - 2 * self.sz, mid_y)]
+        self.foods = [];self.obstacles = []
+        self.f = False;self.st = time.time ();self.max_obstacles = 300
+        self.view_x = mid_x - self.screen_width // 2;self.view_y = mid_y - self.screen_height // 2 # 视口位置初始化
+        self.game_frame = tk.Frame (self)
+        self.canvas = tk.Canvas (self.game_frame, bg = 'black', width = self.screen_width, height = self.screen_height)
+        self.nav_size = 100  # 导航图的大小
+        self.nav_canvas = tk.Canvas (self.game_frame, bg = 'gray', width = self.nav_size, height = self.nav_size)
+        self.start_game ()
 
-        self.width = 800
-        self.height = 800
-        self.cell_size = 20
-        self.snake_direction = 'Right'
-        self.snake = [(100, 100), (80, 100), (60, 100)]
+    def start_game (self) : 
+        self.st = time.time ()  # 将计时器重置为游戏真正开始的时间
+        self.game_frame.pack (fill = "both", expand = True)
+        self.canvas.pack ()
+        self.nav_canvas.place (x = self.screen_width - self.nav_size - 10, y = 10)  # 右上角放置导航图
+        self.focus_force ()
+        self.setup_ui ();self.run ()
 
-        self.menu_frame = tk.Frame(self)
-        self.menu_frame.pack(fill="both", expand=True)
+    def setup_ui (self) :
+        self.init ()
+        self.bind ("<KeyPress>", self.modify_dir)
+        self.gen_food ()  # 开局只生成食物，不生成障碍物
 
-        self.game_frame = tk.Frame(self)
-        self.canvas = tk.Canvas(self.game_frame, bg='black', width=self.width, height=self.height)
-        self.start_game()
+    def init (self) :
+        self.canvas.delete ('all');self.nav_canvas.delete ('all')
+        for x, y in self.snake: 
+            if self.check_view (x, y) :
+                screen_x, screen_y = self.coords_modify (x, y)
+                self.canvas.create_rectangle(screen_x, screen_y, screen_x + self.sz, screen_y + self.sz, fill = 'green')
+        for food_type, fx, fy, ft in self.foods :
+            if self.check_view (fx, fy) :
+                screen_x, screen_y = self.coords_modify (fx, fy)
+                if food_type == 'circle' : self.canvas.create_oval (screen_x, screen_y, screen_x + self.sz, screen_y + self.sz, fill = 'red')
+                elif food_type == 'square' : self.canvas.create_rectangle (screen_x, screen_y, screen_x + self.sz, screen_y + self.sz, fill = 'yellow')
+                elif food_type == 'lightning' : self.canvas.create_polygon (screen_x, screen_y, screen_x + self.sz, screen_y + self.sz // 2, screen_x, screen_y + self.sz, fill = 'blue') #加速
+                elif food_type == 'turtle' : self.canvas.create_polygon (screen_x, screen_y, screen_x + self.sz // 2, screen_y + self.sz, screen_x + self.sz, screen_y, fill = 'purple') #减速
+        for x, y in self.obstacles : 
+            if self.check_view(x, y) :
+                screen_x, screen_y = self.coords_modify (x, y)
+                self.canvas.create_rectangle (screen_x, screen_y, screen_x + self.sz, screen_y + self.sz, fill = 'gray')
+        self.draw_navigation ()
 
-    def start_game(self):
-        self.menu_frame.pack_forget()
-        self.game_frame.pack(fill="both", expand=True)
-        self.canvas.pack()
-        self.focus_force()  #强制将焦点转移到当前窗口
-        self.setup_ui()
-        self.run_game()
+    def check_view (self, x, y): return self.view_x <= x < self.view_x + self.screen_width and self.view_y <= y < self.view_y + self.screen_height
 
-    def setup_ui(self):
-        self.update_ui()
-        self.bind("<KeyPress>", self.change_direction)
+    def coords_modify (self, x, y): return x - self.view_x, y - self.view_y
 
-    def update_ui(self):
-        self.canvas.delete('all')
-        for x, y in self.snake:
-            self.canvas.create_rectangle(x, y, x + self.cell_size, y + self.cell_size, fill='green')
+    def run (self) :
+        if not self.f :
+            self.move ();self.dynamic_speed ();self.dynamic_food ()
+            if time.time() - self.st > 2 : self.dynamic_obstacle()
+            self.adjust_viewport();  # 调整视口位置
+            self.after (int (self.v), self.run)
+        else : self.end ()
 
-    def run_game(self):
-        self.move_snake()
-        self.after(100, self.run_game)
+    def move (self) :
+        dx, dy = self.snake[0]
+        if self.dir == 'Left' : dx -= self.sz
+        elif self.dir == 'Right' : dx += self.sz
+        elif self.dir == 'Up' : dy -= self.sz
+        elif self.dir == 'Down' : dy += self.sz
+        nw = (dx, dy)
+        if self.check (nw) : self.f = True;return
+        for i, food in enumerate (self.foods) :
+            food_type, fx, fy, ft = food
+            if nw == (fx, fy) :
+                if food_type == 'circle' : self.score += 1
+                elif food_type == 'square' : self.score += 2
+                elif food_type == 'lightning' : self.score += 1;self.v = max (50, self.v - 20)
+                elif food_type == 'turtle' : self.score += 1;self.v += 20
+                self.snake.insert (0, nw);self.foods.pop (i);break
+        else : self.snake = [nw] + self.snake[:-1]
+        self.init ()
 
-    def move_snake(self):
-        head_x, head_y = self.snake[0]
-        if self.snake_direction == 'Left':
-            head_x -= self.cell_size
-        elif self.snake_direction == 'Right':
-            head_x += self.cell_size
-        elif self.snake_direction == 'Up':
-            head_y -= self.cell_size
-        elif self.snake_direction == 'Down':
-            head_y += self.cell_size
+    def check (self, new_head) : # 出界结束
+        x, y = new_head
+        if x < 0 or x >= self.width or y < 0 or y >= self.height or new_head in self.snake or new_head in self.obstacles : return True
+        return False
 
-        new_head = (head_x, head_y)
-        self.snake = [new_head] + self.snake[:-1]
+    def adjust_viewport (self):
+        x, y = self.snake[0]
+        if x < self.view_x + self.sz * 2 : self.view_x = max (0, x - self.sz * 2)
+        elif x >= self.view_x + self.screen_width - self.sz * 2 : self.view_x = min (self.width - self.screen_width, x - self.screen_width + self.sz * 2)
+        if y < self.view_y + self.sz * 2 : self.view_y = max (0, y - self.sz * 2)
+        elif y >= self.view_y + self.screen_height - self.sz * 2 : self.view_y = min (self.height - self.screen_height, y - self.screen_height + self.sz * 2)
 
-        self.update_ui()
+    def draw_navigation (self):
+        theta = self.nav_size / self.width
+        self.nav_canvas.delete ('all')
+        self.nav_canvas.create_rectangle (0, 0, self.nav_size, self.nav_size, outline = 'black')
+        view_x1 = self.view_x * theta;view_y1 = self.view_y * theta
+        view_x2 = (self.view_x + self.screen_width) * theta;view_y2 = (self.view_y + self.screen_height) * theta
+        self.nav_canvas.create_rectangle(view_x1, view_y1, view_x2, view_y2, outline = 'white')
+        x, y = self.snake[0];nx = x * theta;ny = y * theta
+        self.nav_canvas.create_oval(nx - 2, ny - 2, nx + 2, ny + 2, fill = 'red')
 
-    def change_direction(self, event):
-        opposite_directions = {'Left': 'Right', 'Right': 'Left', 'Up': 'Down', 'Down': 'Up'}
-        if event.keysym in ['Left', 'Right', 'Up', 'Down']:
-            # Check if the new direction is opposite to the current direction
-            if event.keysym != opposite_directions[self.snake_direction]:
-                self.snake_direction = event.keysym
+    def gen_food (self) :
+        num_foods = random.randint (15, 20)
+        safe_zone = self.get_safe_zone ()
+        while len (self.foods) < num_foods :
+            food_type = random.choice (['circle', 'square', 'lightning', 'turtle'])
+            fx = random.randint(0, (self.width // self.sz) - 1) * self.sz
+            fy = random.randint(0, (self.height // self.sz) - 1) * self.sz
+            if (fx, fy) not in safe_zone and (food_type, fx, fy, time.time()) not in self.foods:
+                self.foods.append ((food_type, fx, fy, time.time()))
+
+    def dynamic_food (self) :
+        self.foods = [(ft, fx, fy, t) for ft, fx, fy, t in self.foods if time.time() - t < 8] # 食物存活时间为10秒
+        if random.random () < 0.5 : self.gen_food ()
+
+    def gen_obstacle (self) : # 随机生成障碍物，但避免出现在蛇的周围
+        if len(self.obstacles) >= self.max_obstacles: return
+        safe_zone = self.get_safe_zone ()
+        while len(self.obstacles) < self.max_obstacles: 
+            x = random.randint (0, (self.width // self.sz) - 1) * self.sz
+            y = random.randint (0, (self.height // self.sz) - 1) * self.sz
+            if (x, y) not in safe_zone and (x, y) not in self.obstacles:
+                self.obstacles.append ((x, y));break
+
+    def dynamic_obstacle (self) :
+        if random.random () < 0.1 and self.obstacles : self.obstacles.pop (random.randint (0, len (self.obstacles) - 1))
+        if random.random () < 0.5 and len(self.obstacles) < self.max_obstacles : self.gen_obstacle ()
+
+    def get_safe_zone (self) :
+        safe_zone = set ()
+        for sx, sy in self.snake :
+            for dx in (-self.sz * 2, -self.sz, 0, self.sz, self.sz * 2) :
+                for dy in (-self.sz * 2, -self.sz, 0, self.sz, self.sz * 2) : safe_zone.add ((sx + dx, sy + dy))
+        return safe_zone
+
+    def modify_dir (self, event) :
+        opp = {'Left' : 'Right', 'Right' : 'Left', 'Up' : 'Down', 'Down' : 'Up'}
+        if event.keysym in ['Left', 'Right', 'Up', 'Down'] :
+            if event.keysym != opp[self.dir] : self.dir = event.keysym
+
+    def dynamic_speed (self) :
+        if time.time () - self.st > 10 :
+            self.v = max (50, self.v - 5)
+            self.st = time.time ()
+
+    def end (self) :
+        message = f"Game Over!\nScore: {self.score}\nLength: {len(self.snake)}\nTime: {time.time () - self.st:.2f} seconds"
+        self.canvas.create_text (self.screen_width // 2, self.screen_height // 2, text = message, fill = 'blue', font = ('Youyuan', 20))
+        self.after (3000, self.back)
+
+    def back (self) : # 返回主菜单
+        self.destroy ();menu = MainMenu ();menu.mainloop ()
+
+def run_game () :
+    game = SnakeGame ();game.focus_force ();game.mainloop ()
