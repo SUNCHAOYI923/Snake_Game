@@ -1,4 +1,5 @@
 import tkinter as tk
+from tkinter import messagebox
 import random
 import time
 from Menu import MainMenu
@@ -90,10 +91,11 @@ class SnakeGame (tk.Tk) :
 
     def adjust_viewport (self):
         x, y = self.snake[0]
-        if x < self.view_x + self.sz * 2 : self.view_x = max (0, x - self.sz * 2)
-        elif x >= self.view_x + self.screen_width - self.sz * 2 : self.view_x = min (self.width - self.screen_width, x - self.screen_width + self.sz * 2)
-        if y < self.view_y + self.sz * 2 : self.view_y = max (0, y - self.sz * 2)
-        elif y >= self.view_y + self.screen_height - self.sz * 2 : self.view_y = min (self.height - self.screen_height, y - self.screen_height + self.sz * 2)
+        delta = self.sz * 8
+        if x < self.view_x + delta : self.view_x = max (0, x - delta)
+        elif x >= self.view_x + self.screen_width - delta : self.view_x = min (self.width - self.screen_width, x - self.screen_width + delta)
+        if y < self.view_y + delta : self.view_y = max (0, y - delta)
+        elif y >= self.view_y + self.screen_height - delta : self.view_y = min (self.height - self.screen_height, y - self.screen_height + delta)
 
     def draw_navigation (self):
         theta = self.nav_size / self.width
@@ -116,8 +118,8 @@ class SnakeGame (tk.Tk) :
                 self.foods.append ((food_type, fx, fy, time.time()))
 
     def dynamic_food (self) :
-        self.foods = [(ft, fx, fy, t) for ft, fx, fy, t in self.foods if time.time() - t < 8] # 食物存活时间为10秒
-        if random.random () < 0.5 : self.gen_food ()
+        self.foods = [(ft, fx, fy, t) for ft, fx, fy, t in self.foods if time.time() - t < 8]
+        if random.random () < 0.45 : self.gen_food ()
 
     def gen_obstacle (self) : # 随机生成障碍物，但避免出现在蛇的周围
         if len(self.obstacles) >= self.max_obstacles: return
@@ -141,21 +143,26 @@ class SnakeGame (tk.Tk) :
 
     def modify_dir (self, event) :
         cur = time.time ()
-        if cur - self.la < 0.1 :return
+        if cur - self.la < 0.1 : return
         self.la = cur
         opp = {'Left' : 'Right', 'Right' : 'Left', 'Up' : 'Down', 'Down' : 'Up'}
         if event.keysym in ['Left', 'Right', 'Up', 'Down'] :
             if event.keysym != opp.get (self.dir) : self.dir = event.keysym
 
-    def dynamic_speed (self) :
+    def dynamic_speed (self) : # 自动增速   
         if time.time () - self.pre > 10 :
             self.v = max (50, self.v - 5)
             self.pre = time.time ()
 
     def end (self) :
-        message = f"Game Over!\nScore: {self.score}\nLength: {len(self.snake)}\nTime: {time.time () - self.st:.2f} seconds"
-        self.canvas.create_text (self.screen_width // 2, self.screen_height // 2, text = message, fill = 'blue', font = ('Youyuan', 20))
-        self.after (3000, self.back)
+        message = f"Game Over!\n\nScore: {self.score}\nLength: {len(self.snake)}\nTime: {time.time() - self.st:.2f} seconds"       
+        msg = tk.Toplevel (self)
+        msg.title ("Game Over");msg.resizable (False, False);msg.geometry ('300x200')
+        label = tk.Label (msg, text = message, font = ('Youyuan', 12), bg = 'white', fg = 'blue')
+        label.pack (expand = True, fill = 'both', padx = 20, pady = 20)
+        button = tk.Button (msg, text = "OK", command = lambda: [msg.destroy (), self.back ()], font = ('Youyuan', 12), bg = 'lightblue')
+        button.pack (pady = 10)
+        msg.grab_set ();self.wait_window (msg)
 
     def back (self) : # 返回主菜单
         self.destroy (); menu = MainMenu (); menu.mainloop ()
