@@ -14,14 +14,11 @@ class ChallengeGame (tk.Tk) :
         self.snake = [(mid_x, mid_y), (mid_x - self.sz, mid_y), (mid_x - 2 * self.sz, mid_y)]
         self.obstacles = []; self.treasures = []  # 宝藏列表
         self.f = False; self.pre = time.time (); self.st = time.time ()
-        self.nav_size = 100; self.la = 0
+        self.nav_size = 100; self.la = 0; self.timer = 60; self.mx_tr = 20
         self.view_x = mid_x - self.screen_width // 2; self.view_y = mid_y - self.screen_height // 2
         self.game_frame = tk.Frame (self)
         self.canvas = tk.Canvas (self.game_frame, bg = 'black', width = self.screen_width, height = self.screen_height)
         self.nav_canvas = tk.Canvas (self.game_frame, bg = 'gray', width = self.nav_size, height = self.nav_size)
-        self.timer = 60  # 设置时间为60秒
-        self.mx_tr = 20  # 目标宝藏数量
-        self.direction_queue = []  # 方向缓冲区
         self.start_game ()
 
     def start_game (self) : 
@@ -61,16 +58,12 @@ class ChallengeGame (tk.Tk) :
 
     def run (self) :
         if not self.f :
-            self.move (); self.adjust_viewport();  # 调整视口位置
+            self.move (); self.adjust_viewport ()
             self.after (int (self.v), self.run)
         else : self.end ()
 
     def move (self) :
-        # 从方向缓冲区中获取最新的方向
-        if self.direction_queue:
-            self.dir = self.direction_queue.pop(0)  # 取出第一个方向并应用
-
-        dx, dy = self.snake[0]
+        dx, dy = self.snake[0] 
         if self.dir == 'Left' : dx -= self.sz
         elif self.dir == 'Right' : dx += self.sz
         elif self.dir == 'Up' : dy -= self.sz
@@ -82,7 +75,6 @@ class ChallengeGame (tk.Tk) :
             self.gen_treasure ()  # 动态生成新的宝藏
         self.snake = [nw] + self.snake[:-1]
         self.init ()
-        # 检查时间是否耗尽
         if time.time() - self.st > self.timer : self.f = True
 
     def check (self, new_head) : # 出界结束
@@ -133,12 +125,11 @@ class ChallengeGame (tk.Tk) :
 
     def modify_dir (self, event) :
         cur = time.time ()
-        if cur - self.la < 0.1 : return
+        if cur - self.la < 0.15 : return
         self.la = cur
         opp = {'Left' : 'Right', 'Right' : 'Left', 'Up' : 'Down', 'Down' : 'Up'}
         if event.keysym in ['Left', 'Right', 'Up', 'Down'] :
-            if event.keysym != opp.get (self.dir) :
-                self.direction_queue.append(event.keysym)  # 将新方向存入缓冲区
+            if event.keysym != opp.get (self.dir) : self.dir = event.keysym
 
     def end (self):
         title = "Game over"

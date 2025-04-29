@@ -35,7 +35,7 @@ class MainMenu (tk.Tk) :
 
     def start_normal_game (self) : from Game import run_game;self.destroy ();run_game ()
     def start_challenge_game (self) : from Challenge import run_challenge;self.destroy ();run_challenge ()
-    def exit_game (self) : self.quit ()
+    def exit_game (self) : exit (0)
 
 if __name__ == "__main__" :
     menu = MainMenu ();menu.mainloop ()

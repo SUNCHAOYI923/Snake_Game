@@ -48,21 +48,20 @@ class SnakeGame (tk.Tk) :
                 elif food_type == 'lightning' : self.canvas.create_polygon (screen_x, screen_y, screen_x + self.sz, screen_y + self.sz // 2, screen_x, screen_y + self.sz, fill = 'blue') #加速
                 elif food_type == 'turtle' : self.canvas.create_polygon (screen_x, screen_y, screen_x + self.sz // 2, screen_y + self.sz, screen_x + self.sz, screen_y, fill = 'purple') #减速
         for x, y in self.obstacles : 
-            if self.check_view(x, y) :
+            if self.check_view (x, y) :
                 screen_x, screen_y = self.coords_modify (x, y)
                 self.canvas.create_rectangle (screen_x, screen_y, screen_x + self.sz, screen_y + self.sz, fill = 'gray')
         self.draw_navigation ()
 
-    def check_view (self, x, y): return self.view_x <= x < self.view_x + self.screen_width and self.view_y <= y < self.view_y + self.screen_height
+    def check_view (self, x, y) : return self.view_x <= x < self.view_x + self.screen_width and self.view_y <= y < self.view_y + self.screen_height
 
-    def coords_modify (self, x, y): return x - self.view_x, y - self.view_y
+    def coords_modify (self, x, y) : return x - self.view_x, y - self.view_y
 
     def run (self) :
         if not self.f :
             self.move (); self.dynamic_speed (); self.dynamic_food ()
-            if time.time() - self.pre > 2 : self.dynamic_obstacle()
-            self.adjust_viewport();  # 调整视口位置
-            self.after (int (self.v), self.run)
+            if time.time () - self.pre > 2 : self.dynamic_obstacle ()
+            self.adjust_viewport ();self.after (int (self.v), self.run)
         else : self.end ()
 
     def move (self) :
@@ -78,7 +77,7 @@ class SnakeGame (tk.Tk) :
             if nw == (fx, fy) :
                 if food_type == 'circle' : self.score += 1
                 elif food_type == 'square' : self.score += 2
-                elif food_type == 'lightning' : self.score += 1;self.v = max (50, self.v - 5)
+                elif food_type == 'lightning' : self.score += 1;self.v = max (50, self.v - 10)
                 elif food_type == 'turtle' : self.score += 1;self.v += 5
                 self.snake.insert (0, nw); self.foods.pop (i); break
         else : self.snake = [nw] + self.snake[:-1]
@@ -151,7 +150,7 @@ class SnakeGame (tk.Tk) :
 
     def dynamic_speed (self) : # 自动增速   
         if time.time () - self.pre > 10 :
-            self.v = max (50, self.v - 5)
+            self.v = max (50, self.v - 3)
             self.pre = time.time ()
 
     def end (self) :
