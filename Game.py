@@ -13,7 +13,7 @@ class SnakeGame (tk.Tk) :
         mid_x = self.width // 2; mid_y = self.height // 2 # 初始蛇的位置设置在屏幕中央
         self.snake = [(mid_x, mid_y), (mid_x - self.sz, mid_y), (mid_x - 2 * self.sz, mid_y)]
         self.foods = []; self.obstacles = []
-        self.ai_snakes = [];self.ai_mx = 5;self.ai_score = 6
+        self.ai_snakes = [];self.ai_mx = 3;self.ai_score = 6
         self.f = False; self.pre = time.time (); self.st = time.time (); self.max_obstacles = 300
         self.nav_size = 100; self.la = 0
         self.view_x = mid_x - self.screen_width // 2; self.view_y = mid_y - self.screen_height // 2
