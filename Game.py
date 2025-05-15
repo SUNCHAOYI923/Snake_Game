@@ -13,6 +13,7 @@ class SnakeGame (tk.Tk) :
         mid_x = self.width // 2; mid_y = self.height // 2 # 初始蛇的位置设置在屏幕中央
         self.snake = [(mid_x, mid_y), (mid_x - self.sz, mid_y), (mid_x - 2 * self.sz, mid_y)]
         self.foods = []; self.obstacles = []
+        self.ai_snakes = [];self.ai_mx = 5;self.ai_score = 6
         self.f = False; self.pre = time.time (); self.st = time.time (); self.max_obstacles = 300
         self.nav_size = 100; self.la = 0
         self.view_x = mid_x - self.screen_width // 2; self.view_y = mid_y - self.screen_height // 2
@@ -51,6 +52,11 @@ class SnakeGame (tk.Tk) :
             if self.check_view (x, y) :
                 screen_x, screen_y = self.coords_modify (x, y)
                 self.canvas.create_rectangle (screen_x, screen_y, screen_x + self.sz, screen_y + self.sz, fill = 'gray')
+        for ai_snake in self.ai_snakes :  # 绘制AI小蛇
+            for x, y in ai_snake ['body'] :
+                if self.check_view (x, y) :
+                    screen_x, screen_y = self.coords_modify (x, y)
+                    self.canvas.create_rectangle (screen_x, screen_y, screen_x + self.sz, screen_y + self.sz, fill = 'orange')
         self.draw_navigation ()
 
     def check_view (self, x, y) : return self.view_x <= x < self.view_x + self.screen_width and self.view_y <= y < self.view_y + self.screen_height
@@ -61,6 +67,7 @@ class SnakeGame (tk.Tk) :
         if not self.f :
             self.move (); self.dynamic_speed (); self.dynamic_food ()
             if time.time () - self.pre > 2 : self.dynamic_obstacle ()
+            self.update_ai_snakes ()
             self.adjust_viewport ();self.after (int (self.v), self.run)
         else : self.end ()
 
@@ -82,10 +89,13 @@ class SnakeGame (tk.Tk) :
                 self.snake.insert (0, nw); self.foods.pop (i); break
         else : self.snake = [nw] + self.snake[:-1]
         self.init ()
+        if self.score % self.ai_score == 0 and self.score > 0 and len (self.ai_snakes) < self.ai_mx :self.generate_ai_snake ()
 
     def check (self, new_head) : # 出界结束
         x, y = new_head
         if x < 0 or x >= self.width or y < 0 or y >= self.height or new_head in self.snake or new_head in self.obstacles : return True
+        for ai_snake in self.ai_snakes :
+            if new_head in ai_snake ['body'] : return True
         return False
 
     def adjust_viewport (self):
@@ -144,9 +154,8 @@ class SnakeGame (tk.Tk) :
         cur = time.time ()
         if cur - self.la < 0.1 : return
         self.la = cur
-        opp = {'Left' : 'Right', 'Right' : 'Left', 'Up' : 'Down', 'Down' : 'Up'}
         if event.keysym in ['Left', 'Right', 'Up', 'Down'] :
-            if event.keysym != opp.get (self.dir) : self.dir = event.keysym
+            if event.keysym !=self.get_opposite_dir (self.dir) : self.dir = event.keysym
 
     def dynamic_speed (self) : # 自动增速   
         if time.time () - self.pre > 10 :
@@ -165,6 +174,63 @@ class SnakeGame (tk.Tk) :
 
     def back (self) : # 返回主菜单
         self.destroy (); menu = MainMenu (); menu.mainloop ()
+
+    def generate_ai_snake (self) :
+        if len (self.ai_snakes) >= self.ai_mx : return
+        safe_zone = self.get_safe_zone ()
+        attempts = 0
+        while attempts < 100 :
+            x = random.randint (0, (self.width // self.sz) - 1) * self.sz
+            y = random.randint (0, (self.height // self.sz) - 1) * self.sz
+            head = (x, y)
+            if head not in safe_zone and head not in self.obstacles :
+                dir = random.choice (['Left', 'Right', 'Up', 'Down'])
+                length = random.randint (3, 5)
+                body = [head]
+                valid = True
+                for i in range (1, length) :
+                    if dir == 'Left' : new_part = (head[0] - i * self.sz, head[1])
+                    elif dir == 'Right' : new_part = (head[0] + i * self.sz, head[1])
+                    elif dir == 'Up' : new_part = (head[0], head[1] - i * self.sz)
+                    elif dir == 'Down' : new_part = (head[0], head[1] + i * self.sz)
+                    if new_part in safe_zone or new_part in self.obstacles :
+                        valid = False
+                        break
+                    body.append (new_part)
+                if valid :
+                    self.ai_snakes.append ({'body': body, 'dir': dir})
+                    return
+            attempts += 1
+
+    def update_ai_snakes (self) :
+        for ai_snake in self.ai_snakes [:] : self.move_ai_snake (ai_snake)
+
+    def move_ai_snake (self, ai_snake) :
+        head = ai_snake ['body'][0]
+        dir = ai_snake ['dir']
+        x, y = head
+        if dir == 'Left' : new_head = (x - self.sz, y)
+        elif dir == 'Right' : new_head = (x + self.sz, y)
+        elif dir == 'Up' : new_head = (x, y - self.sz)
+        elif dir == 'Down' : new_head = (x, y + self.sz)
+        if self.auto_dir (new_head, ai_snake) :
+            dirs = ['Left', 'Right', 'Up', 'Down']
+            dirs.remove (self.get_opposite_dir (dir))
+            new_dir = random.choice (dirs)
+            ai_snake ['dir'] = new_dir
+            return
+        ai_snake ['body'] = [new_head] + ai_snake ['body'][:-1]
+        if new_head in self.snake : self.ai_snakes.remove (ai_snake);self.score += 1
+
+    def auto_dir (self, new_head, ai_snake) :
+        x, y = new_head
+        if x < 0 or x >= self.width or y < 0 or y >= self.height : return True
+        if new_head in ai_snake ['body'][1:] : return True
+        if new_head in self.obstacles : return True
+        return False
+
+    def get_opposite_dir (self, dir) :
+        return {'Left': 'Right', 'Right': 'Left', 'Up': 'Down', 'Down': 'Up'}.get (dir)
 
 def run_game () :
     game = SnakeGame (); game.focus_force (); game.mainloop ()
